@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!--
+      FileProvider path config. We only need access to the download cache
+      we ourselves write into; exposing more than that would let any intent
+      target read unrelated app files.
+    -->
+    <cache-path name="agent_files" path="agent-files/" />
+</paths>

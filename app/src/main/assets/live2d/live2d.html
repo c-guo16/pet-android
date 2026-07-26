@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Live2D</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+    canvas { display: block; }
+    #error-overlay {
+      display: none;
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 100, 100, 0.85);
+      color: white;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-family: sans-serif;
+      font-size: 13px;
+      text-align: center;
+      pointer-events: none;
+      max-width: 280px;
+      z-index: 10;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container">
+    <div id="error-overlay"></div>
+  </div>
+
+  <script src="./libs/pixi.min.js"></script>
+  <script src="./libs/cubism2.min.js"></script>
+  <script src="./libs/pixi-live2d-display.min.js"></script>
+
+  <script>
+    (async function main() {
+      const errorOverlay = document.getElementById('error-overlay');
+
+      window.onerror = function(msg) {
+        showError('JS Error: ' + msg);
+        return true;
+      };
+
+      function showError(msg) {
+        console.error('[live2d]', msg);
+        errorOverlay.style.display = 'block';
+        errorOverlay.textContent = '⚠️ ' + msg;
+      }
+
+      if (typeof PIXI === 'undefined') { showError('PIXI not loaded'); return; }
+      if (!PIXI.live2d) { showError('pixi-live2d-display not loaded'); return; }
+
+      // Read character from URL parameter (default: aya)
+      const urlParams = new URLSearchParams(window.location.search);
+      const character = urlParams.get('character') || 'aya';
+      const modelDir = 'model_' + character;
+      console.log('[live2d] Character:', character, 'Model dir:', modelDir);
+
+      // Character-specific touch motion lists
+      const touchMotions = {
+        aya: [
+          'smile01', 'smile02', 'smile03', 'nf01', 'nf02', 'nf03',
+          'odoodo01', 'odoodo02', 'kime01', 'wink01', 'surprised01', 'gattsu01'
+        ],
+        chisato: [
+          'smile01', 'smile02', 'smile03', 'nf01', 'nf02', 'nf03',
+          'kime01', 'pui01', 'surprised01', 'serious01', 'shame01'
+        ],
+        kasumi: [
+          'smile01', 'smile02', 'smile03', 'smile04', 'nf01', 'nf02', 'nf03',
+          'gattsu01', 'kime01', 'wink01', 'surprised01', 'jaan01',
+          'niyaniya01', 'oowarai01'
+        ]
+      };
+      const motionNames = touchMotions[character] || touchMotions['aya'];
+
+      const container = document.getElementById('canvas-container');
+      const W = container.clientWidth || window.innerWidth;
+      const H = container.clientHeight || window.innerHeight;
+      console.log('[live2d] Container:', W, 'x', H);
+
+      // Create PIXI app — transparent background so model floats over chat
+      const app = new PIXI.Application({
+        width: W,
+        height: H,
+        backgroundAlpha: 0,
+        antialias: true,
+        resolution: 1,
+        autoDensity: false,
+        preserveDrawingBuffer: true,
+      });
+      container.appendChild(app.view);
+      console.log('[live2d] PIXI app created');
+
+      // Load model
+      let model;
+      try {
+        const baseUrl = window.location.href.replace(/\?.*$/, '').replace(/\/[^\/]*$/, '/');
+        const modelPath = baseUrl + modelDir + '/model.json';
+        console.log('[live2d] Loading model:', modelPath);
+        model = await PIXI.live2d.Live2DModel.from(modelPath, {
+          autoInteract: false,
+        });
+        console.log('[live2d] Model loaded OK');
+      } catch (err) {
+        showError('Model load failed: ' + err.message);
+        return;
+      }
+
+      // Debug: check textures on the model object (not internalModel)
+      console.log('[live2d] model.textures.length:', model.textures.length);
+      for (let i = 0; i < model.textures.length; i++) {
+        const t = model.textures[i];
+        console.log('[live2d] tex[' + i + '] valid=' + t.valid +
+          ' w=' + t.width + ' h=' + t.height +
+          ' baseValid=' + (t.baseTexture ? t.baseTexture.valid : 'N/A'));
+      }
+
+      app.stage.addChild(model);
+
+      // Fit model to screen
+      // The Live2D asset is cut off at about mid-thigh, so we scale up
+      // and let the bottom overflow, keeping the visible upper body fully shown.
+      function fitModel() {
+        const screenW = app.screen.width;
+        const screenH = app.screen.height;
+        const origW = model.internalModel.originalWidth;
+        const origH = model.internalModel.originalHeight;
+
+        // Scale to fill width generously; allow height to overflow at bottom
+        const baseScale = (screenW / origW) * 1.05;
+        model.scale.set(baseScale);
+        const mW = model.width;
+        const mH = model.height;
+        // Center horizontally
+        model.x = (screenW - mW) / 2;
+        // Position so the top of the model starts near the top of the screen
+        // and the cut-off bottom part extends below the visible area.
+        // Roughly 15% of model height is empty space above the head in the asset,
+        // so offset upward to show the full visible body.
+        model.y = -(mH * 0.10);
+
+        console.log('[live2d] fitModel: scale=' + baseScale.toFixed(4) +
+          ' pos=(' + model.x.toFixed(0) + ',' + model.y.toFixed(0) + ')' +
+          ' size=' + mW.toFixed(0) + 'x' + mH.toFixed(0));
+      }
+
+      fitModel();
+
+      window.addEventListener('resize', () => {
+        app.renderer.resize(container.clientWidth, container.clientHeight);
+        fitModel();
+      });
+
+      // Idle animation loop
+      function playRandomIdle() {
+        try {
+          model.motion('idle01', 0, PIXI.live2d.MotionPriority.IDLE);
+        } catch (e) {
+          console.warn('[live2d] idle error:', e);
+        }
+        setTimeout(playRandomIdle, 6000 + Math.random() * 4000);
+      }
+      setTimeout(playRandomIdle, 1000);
+
+      // Touch interaction
+      let touchStartTime = 0;
+      container.addEventListener('touchstart', () => { touchStartTime = Date.now(); }, { passive: true });
+      container.addEventListener('touchend', () => {
+        if (Date.now() - touchStartTime < 300) {
+          try {
+            const name = motionNames[Math.floor(Math.random() * motionNames.length)];
+            model.motion(name, 0, PIXI.live2d.MotionPriority.FORCE);
+            console.log('[live2d] Playing:', name);
+          } catch (e) {
+            console.warn('[live2d] motion error:', e);
+          }
+        }
+      }, { passive: true });
+
+      // Native API
+      window.playMotion = function(name, index) {
+        try {
+          model.motion(name, index || 0, PIXI.live2d.MotionPriority.FORCE);
+        } catch (e) { console.error('[live2d] playMotion error:', e); }
+      };
+
+      window.setExpression = function(name) {
+        try { model.expression(name); } catch (e) { console.error('[live2d] setExpression error:', e); }
+      };
+
+      // Pause/resume rendering to save GPU when this WebView is hidden
+      window.pauseRendering = function() {
+        if (app.ticker.started) {
+          app.ticker.stop();
+          console.log('[live2d] Rendering paused for ' + character);
+        }
+      };
+
+      window.resumeRendering = function() {
+        if (!app.ticker.started) {
+          app.ticker.start();
+          console.log('[live2d] Rendering resumed for ' + character);
+        }
+      };
+
+      if (window.AndroidBridge) window.AndroidBridge.onModelReady();
+      console.log('[live2d] ' + character + ' Live2D initialized successfully.');
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Copy these keys into your `local.properties` and fill in real values.
+# `local.properties` is git-ignored and must never be committed.
+# (Android Studio auto-generates the `sdk.dir` line on first open.)
+
+# Android SDK location
+sdk.dir=/path/to/Android/Sdk
+
+# ── API keys (injected into BuildConfig / manifest at build time) ──
+# JPush (极光推送) AppKey — https://www.jiguang.cn console
+JPUSH_APPKEY=your_jpush_app_key
+# Alibaba Cloud DashScope (Qwen) API key — used for group-chat intent detection
+DASHSCOPE_API_KEY=your_dashscope_api_key
+# Baidu speech-to-text credentials — https://console.bce.baidu.com
+BAIDU_API_KEY=your_baidu_api_key
+BAIDU_SECRET_KEY=your_baidu_secret_key
