@@ -16,6 +16,21 @@ widget, voice input, a cloud gallery, reminders, and push notifications.
 - Push notifications (JPush)
 - Local chat history (Room)
 
+## App preview
+
+<table>
+  <tr>
+    <td align="center"><strong>Live2D chat</strong></td>
+    <td align="center"><strong>Weather notification</strong></td>
+    <td align="center"><strong>Home-screen widget</strong></td>
+  </tr>
+  <tr>
+    <td><img src="./demo/chat.jpg" alt="Live2D chat interface" width="260"></td>
+    <td><img src="./demo/weather-notification.jpg" alt="Weather push notification" width="260"></td>
+    <td><img src="./demo/home-widget.png" alt="AI pet home-screen widget" width="360"></td>
+  </tr>
+</table>
+
 ## Tech stack
 
 - Kotlin + Jetpack Compose
